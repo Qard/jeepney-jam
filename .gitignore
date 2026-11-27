@@ -1,0 +1,10 @@
+# Godot 4+ local import cache
+.godot/
+
+# Local build outputs (Xcode derived data, archives, xcframeworks, local packs)
+build/
+
+# OS & editor junk
+.DS_Store
+*.swp
+*~

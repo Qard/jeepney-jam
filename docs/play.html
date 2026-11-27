@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Play Jeepney Jam — Web Version</title>
+  <link rel="icon" type="image/png" href="img/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0d1020;
+      color: #fff4d6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      background: #121629;
+      border-bottom: 3px solid #16101a;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .back {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #ffd23f;
+      text-decoration: none;
+      font-family: "Archivo Black", Impact, sans-serif;
+      font-size: 0.95rem;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .back:hover { text-decoration: underline; }
+    .keys {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: rgba(255, 244, 214, 0.85);
+    }
+    .keys kbd {
+      background: #fff4d6;
+      color: #16101a;
+      border: 2px solid #16101a;
+      padding: 1px 6px;
+      font-weight: 900;
+      font-family: inherit;
+      margin-right: 3px;
+    }
+    .fs-btn {
+      background: #ffd23f;
+      color: #16101a;
+      border: 2px solid #16101a;
+      box-shadow: 2px 2px 0 #16101a;
+      padding: 5px 12px;
+      font-weight: 900;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .stage {
+      flex: 1;
+      width: 100%;
+      position: relative;
+      background: #000;
+    }
+    iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+    @media (max-width: 720px) {
+      .keys { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="back" href="./">← Jeepney Jam</a>
+    <div class="keys" aria-label="Controls">
+      <span><kbd>A</kbd><kbd>D</kbd> Steer</span>
+      <span><kbd>Q</kbd><kbd>E</kbd> Swing Back</span>
+      <span><kbd>H</kbd> Honk</span>
+      <span><kbd>Esc</kbd> Pause</span>
+    </div>
+    <button class="fs-btn" id="fs-btn" type="button">Fullscreen</button>
+  </header>
+  <main class="stage" id="stage">
+    <iframe id="game-frame" src="play/index.html" title="Jeepney Jam Web Player" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
+  </main>
+  <script>
+    const stage = document.getElementById('stage');
+    const frame = document.getElementById('game-frame');
+    document.getElementById('fs-btn').addEventListener('click', () => {
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else if (stage.requestFullscreen) {
+        stage.requestFullscreen();
+      }
+      frame.focus();
+    });
+    window.addEventListener('load', () => frame.focus());
+  </script>
+</body>
+</html>
