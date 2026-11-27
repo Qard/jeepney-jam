@@ -3,6 +3,7 @@
 
 # Local build outputs (Xcode derived data, archives, xcframeworks, local packs)
 build/
+docs/play/
 
 # OS & editor junk
 .DS_Store

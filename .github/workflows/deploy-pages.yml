@@ -1,0 +1,106 @@
+name: Build and Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_RELEASE: "stable"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot binary and Web export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/godot-ci
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}-web-linux-v1
+
+      - name: Install Godot ${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }} and Web export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          TAG="${GODOT_VERSION}-${GODOT_RELEASE}"
+          BASE_URL="https://github.com/godotengine/godot/releases/download/${TAG}"
+          CACHE_DIR="${HOME}/.cache/godot-ci"
+          TPL_DIR="${CACHE_DIR}/templates/${GODOT_VERSION}.${GODOT_RELEASE}"
+          TMP_DIR="$(mktemp -d)"
+
+          mkdir -p "${CACHE_DIR}/bin" "${TPL_DIR}"
+
+          curl -fSL "${BASE_URL}/Godot_v${TAG}_linux.x86_64.zip" -o "${TMP_DIR}/godot.zip"
+          unzip -q -j "${TMP_DIR}/godot.zip" "Godot_v${TAG}_linux.x86_64" -d "${CACHE_DIR}/bin"
+          mv "${CACHE_DIR}/bin/Godot_v${TAG}_linux.x86_64" "${CACHE_DIR}/bin/godot"
+          chmod +x "${CACHE_DIR}/bin/godot"
+
+          curl -fSL "${BASE_URL}/Godot_v${TAG}_export_templates.tpz" -o "${TMP_DIR}/templates.tpz"
+          unzip -q -j "${TMP_DIR}/templates.tpz" "templates/web_*" -d "${TPL_DIR}"
+          unzip -q -j "${TMP_DIR}/templates.tpz" "templates/version.txt" -d "${TPL_DIR}" || true
+
+          rm -rf "${TMP_DIR}"
+
+      - name: Configure Godot paths
+        run: |
+          set -euo pipefail
+          CACHE_DIR="${HOME}/.cache/godot-ci"
+          mkdir -p "${HOME}/.local/share/godot/export_templates"
+          ln -sfn \
+            "${CACHE_DIR}/templates/${GODOT_VERSION}.${GODOT_RELEASE}" \
+            "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}"
+          echo "${CACHE_DIR}/bin" >> "${GITHUB_PATH}"
+
+      - name: Import resources and export WebAssembly build
+        run: |
+          set -euo pipefail
+          godot --version
+          godot --headless --import
+
+          SITE_DIR="${RUNNER_TEMP}/site"
+          rm -rf "${SITE_DIR}"
+          cp -a docs "${SITE_DIR}"
+          rm -f "${SITE_DIR}/.gdignore"
+          mkdir -p "${SITE_DIR}/play"
+
+          godot --headless --export-release "Web" "${SITE_DIR}/play/index.html"
+
+          test -s "${SITE_DIR}/play/index.html"
+          test -s "${SITE_DIR}/play/index.js"
+          test -s "${SITE_DIR}/play/index.wasm"
+          test -s "${SITE_DIR}/play/index.pck"
+          ls -lh "${SITE_DIR}/play/"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
