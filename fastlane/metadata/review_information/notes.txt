@@ -1,0 +1,1 @@
+Jeepney Jam is a completely offline single-player arcade driving game with no accounts, no in-app purchases, and no network calls. On launch, tap PLAY to enter the skippable autopilot tutorial (tap SKIP in the top-right corner at any time to jump straight into driving). Both Tilt Steering and an on-screen Touch Slider can be toggled from the Pause menu (top-left pause icon).

@@ -1,0 +1,95 @@
+name: Submit iOS release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: App Store version of an already uploaded build (for example, 1.0.0)
+        required: true
+        type: string
+      build_number:
+        description: Exact build number already uploaded to App Store Connect
+        required: true
+        type: string
+      release_notes:
+        description: App Store What's New text for an update (optional if already saved)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-ios
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: macos-26
+    timeout-minutes: 45
+    environment: app-store
+    env:
+      GODOT_TAG: 4.7.2-stable
+      FASTLANE_VERSION: 2.242.0
+      APPLE_TEAM_ID: Y5P83KHPCS
+      APP_IDENTIFIER: com.stephenbelanger.jeepneyjam
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set the App Store version and build number
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RETRY_VERSION: ${{ inputs.version }}
+          RETRY_BUILD: ${{ inputs.build_number }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            [[ "$RELEASE_TAG" == v* ]] || { echo "::error::Expected a release tag such as v1.0.0"; exit 1; }
+            version="${RELEASE_TAG#v}"
+            build_number="$((1000 + GITHUB_RUN_NUMBER))"
+          else
+            version="$RETRY_VERSION"
+            build_number="$RETRY_BUILD"
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::Expected a numeric App Store version or release tag such as v1.0.0"; exit 1; }
+          [[ "$build_number" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "::error::Invalid Apple build number"; exit 1; }
+          printf 'APP_VERSION=%s\nAPP_BUILD=%s\n' "$version" "$build_number" >> "$GITHUB_ENV"
+          printf 'App Store version **%s**, build **%s**\n' "$version" "$build_number" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install Fastlane
+        run: gem install fastlane --version "$FASTLANE_VERSION" --no-document
+
+      - name: Install Godot and export templates
+        if: github.event_name == 'release'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT_TAG"
+          curl -fsSL --retry 3 "$base/Godot_v${GODOT_TAG}_macos.universal.zip" -o "$RUNNER_TEMP/godot.zip"
+          ditto -x -k "$RUNNER_TEMP/godot.zip" "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "$base/Godot_v${GODOT_TAG}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          templates="$HOME/Library/Application Support/Godot/export_templates/${GODOT_TAG/-/.}"
+          mkdir -p "$templates"
+          unzip -q -j "$RUNNER_TEMP/templates.tpz" templates/ios.zip -d "$templates"
+
+      - name: Export the iOS Xcode project
+        if: github.event_name == 'release'
+        run: bash .github/ios/export.sh "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" "$RUNNER_TEMP/ios"
+
+      - name: Archive and export the signed IPA
+        if: github.event_name == 'release'
+        env:
+          DISTRIBUTION_CERTIFICATE: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+          PROVISIONING_PROFILE: ${{ secrets.IOS_APP_STORE_PROFILE }}
+        run: bash .github/ios/archive.sh "$RUNNER_TEMP/ios"
+
+      - name: Upload the build and submit it for App Review
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
+          APP_RELEASE_NOTES: ${{ github.event.release.body || inputs.release_notes }}
+        run: fastlane ios submit_release

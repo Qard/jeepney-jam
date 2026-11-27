@@ -82,3 +82,11 @@ Race to **₱500** as fast as you can, unlock your best times for every route an
 ## Screenshots Included
 - `appstore/screenshots/iphone_6.9/` — 5 landscape screenshots at **2868 × 1320 px** (6.9" iPhone Display)
 - `appstore/screenshots/ipad_13/` — 5 landscape screenshots at **2752 × 2064 px** (13" iPad Display)
+
+## GitHub release workflow
+
+Publish a stable GitHub release tagged `vMAJOR.MINOR.PATCH` to build, upload, and submit it for App Review. The App Store release itself is manual after approval. Update `fastlane/metadata/` and the screenshots in this directory before publishing the tag.
+
+If Apple already received the build, run **Submit iOS release** manually from `main` with its App Store version and build number. GitHub Actions records both values in the original run summary.
+
+The `app-store` GitHub environment uses `ASC_KEY_ID`, `ASC_ISSUER_ID`, and `ASC_KEY_BASE64` for App Store Connect. Signing uses `IOS_DISTRIBUTION_P12`, `IOS_DISTRIBUTION_P12_PASSWORD`, and `IOS_APP_STORE_PROFILE`. Store the binary key, certificate, and provisioning profile as base64. Complete the app-level privacy and age rating questionnaires and review contact information in App Store Connect before the first submission.
